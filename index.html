@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="ja"><head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>4象限ボード</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin="">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#EEF1F4;
+    --ink:#1B2230;
+    --muted:#6A7488;
+    --line:#C9D0DA;
+    --surface:#FFFFFF;
+    --accent:#3B4FD6;
+    --accent-soft:#E6E9FB;
+    /* quadrant tints */
+    --q1:#FBEDED; /* 上左 */
+    --q2:#EAF3EC; /* 上右 */
+    --q3:#FCF4E6; /* 下左 */
+    --q4:#EAF0FA; /* 下右 */
+    --radius:14px;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    font-family:"Noto Sans JP","Hiragino Kaku Gothic ProN","Yu Gothic",sans-serif;
+    background:var(--bg);
+    color:var(--ink);
+    -webkit-font-smoothing:antialiased;
+    line-height:1.5;
+  }
+  .wrap{max-width:1000px;margin:0 auto;padding:18px 16px 60px;}
+
+  header.top{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:14px;}
+  .title-block h1{font-size:1.15rem;font-weight:700;margin:0;letter-spacing:.02em;}
+  .title-block p{margin:2px 0 0;font-size:.78rem;color:var(--muted);}
+  .toolbar{display:flex;gap:8px;flex-shrink:0;flex-wrap:wrap;}
+
+  button{
+    font-family:inherit;font-size:.82rem;font-weight:500;cursor:pointer;
+    border:1px solid var(--line);background:var(--surface);color:var(--ink);
+    border-radius:10px;padding:9px 13px;transition:.15s;
+  }
+  button:hover{border-color:var(--muted);}
+  button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff;}
+  button.primary:hover{filter:brightness(1.06);}
+
+  /* ---- setup panel ---- */
+  .panel{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:16px;margin-bottom:16px;
+  }
+  .panel h2{margin:0 0 4px;font-size:.92rem;font-weight:700;}
+  .panel .hint{margin:0 0 14px;font-size:.76rem;color:var(--muted);}
+  .field{margin-bottom:12px;}
+  .field label{display:block;font-size:.74rem;font-weight:500;color:var(--muted);margin-bottom:5px;}
+  .field input,.field textarea{
+    width:100%;font-family:inherit;font-size:.88rem;color:var(--ink);
+    border:1px solid var(--line);border-radius:9px;padding:9px 11px;background:#FCFCFD;
+  }
+  .field textarea{resize:vertical;min-height:120px;line-height:1.7;}
+  .field input:focus,.field textarea:focus{outline:none;border-color:var(--accent);background:#fff;}
+  .axes-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+  .panel-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;}
+
+  .codebox{margin-top:14px;border-top:1px dashed var(--line);padding-top:14px;}
+  .codebox .row{display:flex;gap:8px;align-items:stretch;}
+  .codebox textarea{flex:1;min-height:46px;height:46px;font-size:.74rem;font-family:ui-monospace,Menlo,Consolas,monospace;}
+  .privacy{display:flex;gap:8px;align-items:flex-start;font-size:.74rem;color:var(--muted);background:var(--accent-soft);border-radius:10px;padding:10px 12px;margin-top:14px;}
+  .privacy svg{flex-shrink:0;margin-top:1px;}
+
+  /* ---- board ---- */
+  .board-title{text-align:center;font-weight:700;font-size:1rem;margin:0 0 10px;}
+  .matrix{
+    display:grid;
+    grid-template-columns:26px 1fr;
+    grid-template-rows:1fr 26px;
+    gap:8px;
+    margin-bottom:18px;
+  }
+  .axis-y{grid-column:1;grid-row:1;display:flex;flex-direction:column;justify-content:space-between;align-items:center;}
+  .axis-x{grid-column:2;grid-row:2;display:flex;justify-content:space-between;align-items:center;padding:0 4px;}
+  .axis-label{font-size:.72rem;font-weight:700;color:var(--muted);writing-mode:vertical-rl;text-orientation:upright;letter-spacing:.05em;}
+  .axis-x .axis-label{writing-mode:horizontal-tb;}
+
+  .quadrants{
+    grid-column:2;grid-row:1;
+    display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;
+    gap:8px;position:relative;
+    border:1px solid var(--line);border-radius:var(--radius);overflow:hidden;background:var(--line);
+  }
+  .zone{
+    background:var(--surface);padding:30px 10px 10px;position:relative;min-height:150px;
+    transition:background .12s, box-shadow .12s;
+  }
+  .zone[data-q="q1"]{background:var(--q1);}
+  .zone[data-q="q2"]{background:var(--q2);}
+  .zone[data-q="q3"]{background:var(--q3);}
+  .zone[data-q="q4"]{background:var(--q4);}
+  .zone .zone-name{
+    position:absolute;top:8px;left:10px;font-size:.7rem;font-weight:700;
+    color:var(--ink);opacity:.55;letter-spacing:.03em;
+  }
+  .zone .zone-count{position:absolute;top:8px;right:10px;font-size:.68rem;color:var(--muted);font-variant-numeric:tabular-nums;}
+  .zone-items{display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;min-height:100%;}
+  .zone.over{box-shadow:inset 0 0 0 2px var(--accent);}
+
+  /* ---- pool ---- */
+  .pool-head{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:8px;}
+  .pool-head h3{margin:0;font-size:.84rem;font-weight:700;}
+  .pool-head .pool-count{font-size:.72rem;color:var(--muted);}
+  .pool{
+    background:var(--surface);border:1px dashed var(--line);border-radius:var(--radius);
+    padding:12px;min-height:84px;transition:box-shadow .12s;
+  }
+  .pool .zone-items{min-height:60px;}
+  .pool.over{box-shadow:inset 0 0 0 2px var(--accent);}
+  .pool-empty{color:var(--muted);font-size:.78rem;width:100%;text-align:center;padding:18px 0;}
+
+  /* ---- card ---- */
+  .card{
+    display:inline-flex;align-items:center;gap:7px;
+    background:var(--surface);border:1px solid var(--line);border-radius:9px;
+    padding:8px 11px;font-size:.83rem;font-weight:500;
+    box-shadow:0 1px 2px rgba(20,30,50,.05);
+    cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none;
+    max-width:100%;
+  }
+  .card .grip{display:flex;flex-direction:column;gap:2px;opacity:.4;flex-shrink:0;}
+  .card .grip span{width:11px;height:1.5px;background:var(--ink);border-radius:2px;}
+  .card .label{overflow-wrap:anywhere;}
+  .card:active{cursor:grabbing;}
+  .card.dragging-source{opacity:.35;}
+  .card.ghost{
+    position:fixed;z-index:9999;pointer-events:none;margin:0;
+    box-shadow:0 8px 22px rgba(20,30,50,.22);transform:scale(1.03);
+    border-color:var(--accent);
+  }
+
+  .hidden{display:none !important;}
+
+  @media (max-width:560px){
+    .wrap{padding:14px 12px 50px;}
+    .axes-grid{grid-template-columns:1fr;}
+    .zone{min-height:120px;padding:28px 8px 8px;}
+    .matrix{grid-template-columns:22px 1fr;}
+    .card{font-size:.8rem;padding:7px 9px;}
+    .toolbar button{padding:8px 10px;}
+  }
+  @media (prefers-reduced-motion:reduce){*{transition:none !important;}}
+</style>
+<script id="__preset__">window.__PRESET__={"t":"4象限ボード","a":["変えることができる","変えることは困難","優先順位が高い","優先順位が低い"],"i":["コミュニケーション","対立（葛藤）の解決","パートナーの性格＆習慣","家庭の経営管理","余暇の過ごし方","性的な関係","家族＆友人","役割＆責任","子供＆子育て","宗教・信念"]};</script></head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="title-block">
+      <h1 id="docTitle">4象限ボード</h1>
+      <p>項目をドラッグして4つの枠に振り分けます</p>
+    </div>
+    <div class="toolbar">
+      <button id="toggleSetup" type="button">設定</button>
+      <button id="resetBtn" type="button">全て戻す</button>
+    </div>
+  </header>
+
+  <!-- ===== SETUP (facilitator) ===== -->
+  <section class="panel hidden" id="setupPanel">
+    <h2>ファシリテーター設定</h2>
+    <p class="hint">項目と軸ラベルを決めて「ボードに反映」。参加者へは「配布用HTMLを書き出す」で作ったファイルを渡せば、開くだけで使えます。</p>
+
+    <div class="field">
+      <label for="inTitle">タイトル</label>
+      <input id="inTitle" type="text" placeholder="例：施策の優先度を考える" value="4象限ボード">
+    </div>
+
+    <div class="axes-grid">
+      <div class="field"><label for="axTop">上（縦軸の上）</label><input id="axTop" type="text" placeholder="例：重要" value="重要"></div>
+      <div class="field"><label for="axBottom">下（縦軸の下）</label><input id="axBottom" type="text" placeholder="例：重要でない" value="重要でない"></div>
+      <div class="field"><label for="axLeft">左（横軸の左）</label><input id="axLeft" type="text" placeholder="例：緊急でない" value="緊急でない"></div>
+      <div class="field"><label for="axRight">右（横軸の右）</label><input id="axRight" type="text" placeholder="例：緊急" value="緊急"></div>
+    </div>
+
+    <div class="field">
+      <label for="inItems">項目（1行に1つ）</label>
+      <textarea id="inItems" placeholder="メール対応
+企画書づくり
+資格の勉強
+急な来客対応"></textarea>
+    </div>
+
+    <div class="panel-actions">
+      <button class="primary" id="applyBtn" type="button">ボードに反映</button>
+      <button id="downloadBtn" type="button">配布用HTMLを書き出す</button>
+      <button id="makeCodeBtn" type="button">共有コードを発行</button>
+    </div>
+
+    <div class="codebox">
+      <div class="field" style="margin-bottom:8px;">
+        <label for="codeOut">共有コード / リンク（参加者に渡す）</label>
+        <div class="row">
+          <textarea id="codeOut" readonly="" placeholder="「共有コードを発行」を押すと、ここにコードが表示されます"></textarea>
+          <button id="copyCodeBtn" type="button">コピー</button>
+        </div>
+      </div>
+      <div class="field" style="margin-bottom:0;">
+        <label for="codeIn">受け取ったコードを読み込む</label>
+        <div class="row">
+          <textarea id="codeIn" placeholder="渡されたコードを貼り付け"></textarea>
+          <button id="loadCodeBtn" type="button">読み込む</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="privacy">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#3B4FD6" stroke-width="2"><path d="M12 2 4 5v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V5l-8-3z"></path><path d="M9 12l2 2 4-4"></path></svg>
+      <span>振り分けた内容はこの端末の中だけにあり、どこにも送信されません。共有コードに含まれるのは「項目と軸ラベル」だけで、各自の振り分け結果は含まれません。</span>
+    </div>
+  </section>
+
+  <!-- ===== BOARD ===== -->
+  <h2 class="board-title" id="boardTitle">4象限ボード</h2>
+
+  <div class="matrix">
+    <div class="axis-y">
+      <span class="axis-label" id="lblTop">変えることができる</span>
+      <span class="axis-label" id="lblBottom">変えることは困難</span>
+    </div>
+    <div class="quadrants">
+      <div class="zone" data-q="q1"><span class="zone-name" id="nameQ1">変えることができる×優先順位が高い</span><span class="zone-count" data-count="q1">0</span><div class="zone-items" data-zone=""></div></div>
+      <div class="zone" data-q="q2"><span class="zone-name" id="nameQ2">変えることができる×優先順位が低い</span><span class="zone-count" data-count="q2">0</span><div class="zone-items" data-zone=""></div></div>
+      <div class="zone" data-q="q3"><span class="zone-name" id="nameQ3">変えることは困難×優先順位が高い</span><span class="zone-count" data-count="q3">0</span><div class="zone-items" data-zone=""></div></div>
+      <div class="zone" data-q="q4"><span class="zone-name" id="nameQ4">変えることは困難×優先順位が低い</span><span class="zone-count" data-count="q4">0</span><div class="zone-items" data-zone=""></div></div>
+    </div>
+    <div class="axis-x">
+      <span class="axis-label" id="lblLeft">優先順位が高い</span>
+      <span class="axis-label" id="lblRight">優先順位が低い</span>
+    </div>
+  </div>
+
+  <div class="pool-head">
+    <h3>未配置の項目</h3>
+    <span class="pool-count" id="poolCount">10</span>
+  </div>
+  <div class="pool" id="pool"><div class="zone-items" data-zone=""></div></div>
+
+</div>
+
+<script>
+(function(){
+  "use strict";
+  const $ = id => document.getElementById(id);
+  const pool = $("pool");
+  const poolItems = pool.querySelector("[data-zone]");
+  const zones = Array.from(document.querySelectorAll(".quadrants .zone"));
+
+  /* ---------- build cards ---------- */
+  function makeCard(text){
+    const c = document.createElement("div");
+    c.className = "card";
+    c.innerHTML = '<span class="grip"><span></span><span></span><span></span></span>';
+    const lbl = document.createElement("span");
+    lbl.className = "label";
+    lbl.textContent = text;
+    c.appendChild(lbl);
+    return c;
+  }
+
+  function applyConfig(cfg){
+    // title
+    const title = cfg.t || "4象限ボード";
+    $("docTitle").textContent = title;
+    $("boardTitle").textContent = title;
+    $("inTitle").value = title;
+    // axes
+    const ax = cfg.a || ["上","下","左","右"];
+    $("lblTop").textContent    = ax[0]; $("axTop").value    = ax[0];
+    $("lblBottom").textContent = ax[1]; $("axBottom").value = ax[1];
+    $("lblLeft").textContent   = ax[2]; $("axLeft").value   = ax[2];
+    $("lblRight").textContent  = ax[3]; $("axRight").value  = ax[3];
+    // quadrant corner names (derived from axes)
+    $("nameQ1").textContent = ax[0]+"×"+ax[2];
+    $("nameQ2").textContent = ax[0]+"×"+ax[3];
+    $("nameQ3").textContent = ax[1]+"×"+ax[2];
+    $("nameQ4").textContent = ax[1]+"×"+ax[3];
+    // items -> reset board, fill pool
+    zones.forEach(z => z.querySelector("[data-zone]").innerHTML = "");
+    poolItems.innerHTML = "";
+    (cfg.i || []).forEach(t => poolItems.appendChild(makeCard(t)));
+    $("inItems").value = (cfg.i || []).join("\n");
+    updateCounts();
+  }
+
+  function readSetup(){
+    const items = $("inItems").value.split("\n").map(s=>s.trim()).filter(Boolean);
+    return {
+      t: $("inTitle").value.trim() || "4象限ボード",
+      a: [ $("axTop").value.trim()||"上", $("axBottom").value.trim()||"下",
+            $("axLeft").value.trim()||"左", $("axRight").value.trim()||"右" ],
+      i: items
+    };
+  }
+
+  /* ---------- counts ---------- */
+  function updateCounts(){
+    let placed = 0;
+    zones.forEach(z=>{
+      const n = z.querySelector("[data-zone]").children.length;
+      z.querySelector(".zone-count").textContent = n;
+      placed += n;
+    });
+    const poolN = poolItems.children.length;
+    $("poolCount").textContent = poolN;
+    if(poolN === 0){
+      if(!pool.querySelector(".pool-empty")){
+        const e = document.createElement("div");
+        e.className = "pool-empty";
+        e.textContent = "すべて振り分けました";
+        poolItems.appendChild(e);
+      }
+    }else{
+      const e = pool.querySelector(".pool-empty");
+      if(e) e.remove();
+    }
+  }
+
+  /* ---------- drag & drop (pointer: mouse + touch) ---------- */
+  let dragEl=null, ghost=null, offX=0, offY=0, current=null;
+  const dropzones = [pool, ...zones];
+
+  function moveGhost(x,y){ ghost.style.left=(x-offX)+"px"; ghost.style.top=(y-offY)+"px"; }
+
+  function down(e){
+    const card = e.target.closest(".card");
+    if(!card) return;
+    e.preventDefault();
+    dragEl = card;
+    const r = card.getBoundingClientRect();
+    offX = e.clientX - r.left; offY = e.clientY - r.top;
+    ghost = card.cloneNode(true);
+    ghost.classList.add("ghost");
+    ghost.style.width = r.width+"px";
+    document.body.appendChild(ghost);
+    moveGhost(e.clientX, e.clientY);
+    card.classList.add("dragging-source");
+    document.addEventListener("pointermove", move);
+    document.addEventListener("pointerup", up);
+    document.addEventListener("pointercancel", up);
+  }
+  function move(e){
+    if(!dragEl) return;
+    moveGhost(e.clientX, e.clientY);
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const zone = under ? under.closest(".zone, .pool") : null;
+    if(zone !== current){
+      if(current) current.classList.remove("over");
+      current = zone;
+      if(current) current.classList.add("over");
+    }
+  }
+  function up(e){
+    if(!dragEl) return;
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const zone = under ? under.closest(".zone, .pool") : null;
+    if(zone){
+      const target = zone.querySelector("[data-zone]");
+      const empty = target.querySelector(".pool-empty");
+      if(empty) empty.remove();
+      target.appendChild(dragEl);
+    }
+    cleanup();
+    updateCounts();
+  }
+  function cleanup(){
+    if(ghost){ ghost.remove(); ghost=null; }
+    if(dragEl){ dragEl.classList.remove("dragging-source"); dragEl=null; }
+    if(current){ current.classList.remove("over"); current=null; }
+    document.removeEventListener("pointermove", move);
+    document.removeEventListener("pointerup", up);
+    document.removeEventListener("pointercancel", up);
+  }
+  document.addEventListener("pointerdown", down);
+
+  /* ---------- share code (no server) ---------- */
+  function encode(cfg){
+    const json = JSON.stringify(cfg);
+    return btoa(unescape(encodeURIComponent(json)));
+  }
+  function decode(code){
+    const clean = code.includes("#") ? code.split("#").pop() : code.trim();
+    const json = decodeURIComponent(escape(atob(clean.replace(/^data=/,""))));
+    return JSON.parse(json);
+  }
+
+  /* ---------- build distributable HTML ---------- */
+  function buildDistributable(cfg){
+    const clone = document.documentElement.cloneNode(true);
+    clone.querySelectorAll(".card.ghost,.pool-empty,.card").forEach(n=>n.remove());
+    clone.querySelectorAll("[data-zone]").forEach(z=> z.innerHTML="");
+    const oldPreset = clone.querySelector("#__preset__");
+    if(oldPreset) oldPreset.remove();
+    const sp = clone.querySelector("#setupPanel");
+    if(sp) sp.classList.add("hidden");
+    const co = clone.querySelector("#codeOut"); if(co) co.value="";
+    const ci = clone.querySelector("#codeIn"); if(ci) ci.value="";
+    const s = document.createElement("script");
+    s.id = "__preset__";
+    s.textContent = "window.__PRESET__=" + JSON.stringify(cfg).replace(/</g,"\\u003c") + ";";
+    clone.querySelector("head").appendChild(s);
+    return "<!DOCTYPE html>\n" + clone.outerHTML;
+  }
+  function downloadFile(name, content){
+    const blob = new Blob([content], {type:"text/html;charset=utf-8"});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click();
+    setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 0);
+  }
+
+  /* ---------- buttons ---------- */
+  $("applyBtn").addEventListener("click", ()=>{
+    applyConfig(readSetup());
+    $("setupPanel").classList.add("hidden");
+  });
+  $("downloadBtn").addEventListener("click", ()=>{
+    const cfg = readSetup();
+    const html = buildDistributable(cfg);
+    const safe = (cfg.t || "4象限ボード").replace(/[\\/:*?"<>|]/g,"_").slice(0,40);
+    downloadFile(safe + ".html", html);
+  });
+  $("makeCodeBtn").addEventListener("click", ()=>{
+    const code = encode(readSetup());
+    let link = location.href.split("#")[0];
+    link = (link.startsWith("http") ? link + "#data=" + code : "コード: " + code);
+    $("codeOut").value = link.startsWith("http") ? link : code;
+  });
+  $("copyCodeBtn").addEventListener("click", async ()=>{
+    const v = $("codeOut").value;
+    if(!v) return;
+    try{ await navigator.clipboard.writeText(v); $("copyCodeBtn").textContent="コピー済"; }
+    catch(_){ $("codeOut").select(); document.execCommand("copy"); $("copyCodeBtn").textContent="コピー済"; }
+    setTimeout(()=>$("copyCodeBtn").textContent="コピー",1500);
+  });
+  $("loadCodeBtn").addEventListener("click", ()=>{
+    const raw = $("codeIn").value.trim();
+    if(!raw) return;
+    try{
+      applyConfig(decode(raw));
+      $("codeIn").value = "";
+      $("setupPanel").classList.add("hidden");
+    }catch(err){
+      alert("コードを読み込めませんでした。コピーした文字列全体を貼り付けているか確認してください。");
+    }
+  });
+  $("toggleSetup").addEventListener("click", ()=> $("setupPanel").classList.toggle("hidden"));
+  $("resetBtn").addEventListener("click", ()=>{
+    zones.forEach(z=>{
+      const t = z.querySelector("[data-zone]");
+      Array.from(t.children).forEach(c=>poolItems.appendChild(c));
+    });
+    updateCounts();
+  });
+
+  /* ---------- init ---------- */
+  function init(){
+    // 1) embedded preset (配布用HTML)
+    if(window.__PRESET__){
+      try{ applyConfig(window.__PRESET__); $("setupPanel").classList.add("hidden"); return; }
+      catch(_){}
+    }
+    const hash = location.hash.replace(/^#/,"");
+    if(hash.startsWith("data=")){
+      try{ applyConfig(decode(hash)); $("setupPanel").classList.add("hidden"); return; }
+      catch(_){}
+    }
+    // default sample (Eisenhower-style)
+    applyConfig(readSetup().i.length ? readSetup() : {
+      t:"4象限ボード", a:["重要","重要でない","緊急でない","緊急"],
+      i:["メール対応","企画書づくり","資格の勉強","急な来客対応","SNSチェック","健康診断の予約"]
+    });
+  }
+  init();
+})();
+</script>
+
+
+</body></html>
